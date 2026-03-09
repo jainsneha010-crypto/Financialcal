@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BA II Plus — Financial Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+
+<style>
+/* ═══════════════════════════════════════════════════════════════════════════════
+   BA II Plus — Financial Calculator Styles
+   ═══════════════════════════════════════════════════════════════════════════════ */
+
+/* ── RESET & VARIABLES ─────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --gold:       #c8a84b;
+  --gold-dark:  #a08030;
+  --gold-glow:  rgba(200,168,75,0.25);
+  --tvm-bg:     #061428;
+  --tvm-border: #1a3f6e;
+  --tvm-text:   #5badff;
+  --lcd-light:  #c8d8aa;
+  --lcd-dark:   #a5b880;
+  --lcd-text:   #182800;
+  --num-bg:     #1c1c1c;
+  --num-border: #2a2a2a;
+  --red-text:   #ff5555;
+  --mono:       'Share Tech Mono', monospace;
+  --display:    'Orbitron', sans-serif;
+}
+
+/* ── BODY ──────────────────────────────────────────────────────────────────── */
+html, body {
+  height: 100%;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at 50% 15%, #1c1c1c 0%, #060606 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  overflow-x: hidden;
+  padding: 16px;
+}
+
+/* CRT scanline overlay */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent, transparent 2px,
+    rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── PAGE WRAPPER ──────────────────────────────────────────────────────────── */
+.page-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 310px;
+  position: relative;
+  z-index: 1;
+}
+
+/* ── CALCULATOR SHELL ──────────────────────────────────────────────────────── */
+.calculator {
+  width: 100%;
+  background: linear-gradient(165deg, #222 0%, #161616 50%, #101010 100%);
+  border-radius: 20px;
+  border: 1px solid #2c2c2c;
+  box-shadow:
+    0 50px 120px rgba(0,0,0,0.95),
+    0 20px 40px  rgba(0,0,0,0.8),
+    inset 0  1px 0 rgba(255,255,255,0.06),
+    inset 0 -1px 0 rgba(0,0,0,0.6),
+    inset 1px 0  0 rgba(255,255,255,0.02);
+  overflow: hidden;
+}
+
+/* ── BRAND HEADER ──────────────────────────────────────────────────────────── */
+.brand {
+  padding: 16px 18px 8px;
+  background: linear-gradient(180deg, #2a2a2a 0%, transparent 100%);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.brand-left .maker {
+  font-size: 8px;
+  color: #484848;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+.brand-left .model {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 20px;
+  color: #ececec;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+}
+.brand-left .model .plus { color: var(--gold); }
+.brand-left .model .sub  { font-weight:400; font-size:11px; color:#555; margin-left:6px; letter-spacing:0.1em; }
+.brand-left .tagline     { font-size:7px; color:#333; letter-spacing:0.18em; text-transform:uppercase; margin-top:2px; }
+.brand-right             { display:flex; flex-direction:column; align-items:flex-end; gap:3px; margin-top:4px; }
+
+/* ── STATUS INDICATORS ─────────────────────────────────────────────────────── */
+.indicator {
+  font-size: 7px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid transparent;
+  line-height: 1.5;
+  display: none;
+  letter-spacing: 0.05em;
+}
+.indicator.bgn   { color:var(--gold); border-color:rgba(200,168,75,0.4); background:rgba(200,168,75,0.08); }
+.indicator.shift { color:#ff9900;     border-color:rgba(255,153,0,0.4);  background:rgba(255,153,0,0.08);  }
+.indicator.cf    { color:#4488ff;     border-color:rgba(68,136,255,0.4); background:rgba(68,136,255,0.08); }
+.indicator.active { display: block; }
+
+/* ── LCD ───────────────────────────────────────────────────────────────────── */
+.lcd-wrap {
+  margin: 6px 14px 4px;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: inset 0 3px 12px rgba(0,0,0,0.7), 0 1px 0 rgba(255,255,255,0.04);
+}
+.lcd {
+  background: linear-gradient(135deg, var(--lcd-light) 0%, var(--lcd-dark) 100%);
+  padding: 8px 12px 10px;
+  min-height: 66px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+}
+.lcd::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.08) 0%, transparent 60%);
+  pointer-events: none;
+}
+.lcd-label {
+  font-size: 8.5px;
+  color: #3a5018;
+  opacity: 0.75;
+  min-height: 12px;
+  letter-spacing: 0.06em;
+  transition: opacity 0.2s;
+}
+.lcd-value {
+  font-family: var(--mono);
+  font-size: 28px;
+  font-weight: bold;
+  color: var(--lcd-text);
+  text-align: right;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  text-shadow: 0 1px 0 rgba(255,255,255,0.25);
+  transition: font-size 0.1s;
+  word-break: break-all;
+}
+.lcd-value.sm  { font-size: 20px; }
+.lcd-value.xsm { font-size: 15px; }
+
+/* ── TVM REGISTER STRIP ────────────────────────────────────────────────────── */
+.tvm-strip { margin:2px 14px 6px; display:flex; justify-content:space-between; }
+.tvm-reg   { flex:1; text-align:center; }
+.tvm-reg .reg-name { font-size:6.5px; color:#3a78cc; margin-bottom:1px; }
+.tvm-reg .reg-val  { font-size:6.5px; color:#484848; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.tvm-reg .reg-val.set { color:#5badff; }
+
+/* ── KEYPAD ────────────────────────────────────────────────────────────────── */
+.keypad {
+  padding: 2px 12px 14px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+
+/* ── BASE KEY ──────────────────────────────────────────────────────────────── */
+.key {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  border-radius: 6px;
+  border: 1px solid var(--num-border);
+  background: linear-gradient(175deg, #252525 0%, var(--num-bg) 100%);
+  color: #d8d8d8;
+  font-family: var(--mono);
+  font-size: 11px;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.05s, filter 0.05s, box-shadow 0.1s;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.04);
+  -webkit-tap-highlight-color: transparent;
+  padding: 0 2px;
+}
+.key:hover             { filter: brightness(1.2); }
+.key:active, .key.pressed {
+  transform: scale(0.9) translateY(1px);
+  filter: brightness(0.65);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.8), inset 0 1px 3px rgba(0,0,0,0.5);
+}
+.key .top-label {
+  font-size: 7px;
+  color: var(--gold);
+  position: absolute;
+  top: 2px; left: 0; right: 0;
+  text-align: center;
+  line-height: 1;
+}
+.key .main-label          { line-height:1; text-align:center; }
+.key.has-top .main-label  { margin-top: 7px; }
+
+/* ── KEY VARIANTS ──────────────────────────────────────────────────────────── */
+.key.gold {
+  background: linear-gradient(175deg, #d4b455 0%, #b8922a 100%);
+  border-color: var(--gold-dark);
+  color: #000;
+  font-weight: bold;
+  box-shadow: 0 2px 8px rgba(200,168,75,0.25), inset 0 1px 0 rgba(255,255,255,0.15);
+}
+.key.gold-active { box-shadow: 0 0 12px var(--gold-glow), 0 2px 6px rgba(0,0,0,0.5); }
+.key.tvm {
+  background: linear-gradient(175deg, #0e2a4a 0%, #071828 100%);
+  border-color: var(--tvm-border);
+  color: var(--tvm-text);
+}
+.key.blue-key {
+  background: linear-gradient(175deg, #0c1e36 0%, #071220 100%);
+  border-color: #153460;
+  color: #3a78c9;
+}
+.key.op {
+  background: linear-gradient(175deg, #2e2e2e 0%, #1e1e1e 100%);
+  border-color: #3a3a3a;
+  color: #fff;
+}
+.key.red-key {
+  background: linear-gradient(175deg, #2a0a0a 0%, #1a0606 100%);
+  border-color: #3d1010;
+  color: var(--red-text);
+}
+.key.wide         { grid-column: span 2; }
+.key.shift-active {
+  box-shadow: 0 0 10px rgba(255,153,0,0.4), 0 2px 6px rgba(0,0,0,0.5) !important;
+  border-color: rgba(255,153,0,0.5) !important;
+}
+
+/* ── GUIDE ─────────────────────────────────────────────────────────────────── */
+.guide { margin:0 12px 14px; padding:7px 10px; background:#0c0c0c; border:1px solid #1a1a1a; border-radius:7px; }
+.guide p       { font-size:7.5px; color:#3d3d3d; line-height:1.8; }
+.guide p span  { color:#3a78cc; }
+
+/* ── STATS PANEL ───────────────────────────────────────────────────────────── */
+.stat-panel {
+  max-width: 310px; width:100%;
+  margin: 10px auto 0;
+  background: #0c1018;
+  border: 1px solid #1e2a3a;
+  border-radius: 12px;
+  padding: 10px 14px;
+  display: none;
+}
+.stat-panel.visible { display: block; }
+.stat-title { font-size:8px; color:#4488ff; letter-spacing:0.12em; margin-bottom:6px; text-transform:uppercase; }
+.stat-grid  { display:grid; grid-template-columns:1fr 1fr; gap:3px; }
+.stat-row   { display:flex; justify-content:space-between; border-bottom:1px solid #181818; padding:2px 0; font-size:9px; }
+.stat-row .sl { color:#4488ff; }
+.stat-row .sv { color:#aaa; }
+
+/* ── CF PANEL ──────────────────────────────────────────────────────────────── */
+.cf-panel {
+  max-width: 310px; width:100%;
+  margin: 10px auto 0;
+  background: #080e14;
+  border: 1px solid #1a2a3a;
+  border-radius: 12px;
+  padding: 10px 14px;
+  display: none;
+}
+.cf-panel.visible { display: block; }
+.cf-title { font-size:8px; color:#4488ff; letter-spacing:0.12em; margin-bottom:6px; text-transform:uppercase; }
+.cf-list  { display:flex; flex-direction:column; gap:2px; max-height:100px; overflow-y:auto; }
+.cf-list::-webkit-scrollbar       { width:3px; }
+.cf-list::-webkit-scrollbar-track { background:#111; }
+.cf-list::-webkit-scrollbar-thumb { background:#333; border-radius:2px; }
+.cf-item  { display:flex; justify-content:space-between; font-size:8.5px; padding:2px 0; border-bottom:1px solid #151515; }
+.cf-item .ci { color:#4488ff; }
+.cf-item .cv { color:#aaa; }
+
+/* ── RESPONSIVE ────────────────────────────────────────────────────────────── */
+@media (max-width: 360px) {
+  .key       { min-height:36px; font-size:10px; }
+  .lcd-value { font-size:24px; }
+}
+</style>
+</head>
+
+<body>
+<div class="page-wrapper">
+
+  <!-- ══ CALCULATOR ══ -->
+  <div class="calculator" id="calc">
+
+    <!-- Brand -->
+    <div class="brand">
+      <div class="brand-left">
+        <div class="maker">Texas Instruments</div>
+        <div class="model">BA II<span class="plus">+</span><span class="sub">PLUS</span></div>
+        <div class="tagline">Business Analyst</div>
+      </div>
+      <div class="brand-right">
+        <div class="indicator bgn"   id="ind-bgn">BGN</div>
+        <div class="indicator shift" id="ind-shift">2ND</div>
+        <div class="indicator cf"    id="ind-cf">CF</div>
+      </div>
+    </div>
+
+    <!-- LCD Display -->
+    <div class="lcd-wrap">
+      <div class="lcd">
+        <div class="lcd-label" id="lcd-label"></div>
+        <div class="lcd-value" id="lcd-value">0</div>
+      </div>
+    </div>
+
+    <!-- TVM Register Strip -->
+    <div class="tvm-strip">
+      <div class="tvm-reg"><div class="reg-name">N</div>  <div class="reg-val" id="strip-N">—</div></div>
+      <div class="tvm-reg"><div class="reg-name">I/Y</div><div class="reg-val" id="strip-IY">—</div></div>
+      <div class="tvm-reg"><div class="reg-name">PV</div> <div class="reg-val" id="strip-PV">—</div></div>
+      <div class="tvm-reg"><div class="reg-name">PMT</div><div class="reg-val" id="strip-PMT">—</div></div>
+      <div class="tvm-reg"><div class="reg-name">FV</div> <div class="reg-val" id="strip-FV">—</div></div>
+    </div>
+
+    <!-- Keypad -->
+    <div class="keypad" id="keypad">
+
+      <!-- ROW 1: Worksheet / mode keys -->
+      <button class="key gold"     id="key-2nd"  data-key="2ND">  <span class="main-label">2ND</span></button>
+      <button class="key"          id="key-quit" data-key="QUIT">  <span class="top-label">CPT</span><span class="main-label has-top">QUIT</span></button>
+      <button class="key blue-key"               data-key="CF">    <span class="top-label">↕</span>  <span class="main-label has-top">CF</span></button>
+      <button class="key blue-key"               data-key="NPV">   <span class="top-label">NFV</span><span class="main-label has-top">NPV</span></button>
+      <button class="key blue-key"               data-key="IRR">   <span class="top-label">INS</span><span class="main-label has-top">IRR</span></button>
+
+      <!-- ROW 2: TVM -->
+      <button class="key tvm" data-key="N">  <span class="top-label" id="top-N"></span>  <span class="main-label">N</span></button>
+      <button class="key tvm" data-key="IY"> <span class="top-label" id="top-IY"></span> <span class="main-label">I/Y</span></button>
+      <button class="key tvm" data-key="PV"> <span class="top-label" id="top-PV"></span> <span class="main-label">PV</span></button>
+      <button class="key tvm" data-key="PMT"><span class="top-label" id="top-PMT"></span><span class="main-label">PMT</span></button>
+      <button class="key tvm" data-key="FV"> <span class="top-label" id="top-FV"></span> <span class="main-label">FV</span></button>
+
+      <!-- ROW 3: Math -->
+      <button class="key" data-key="PCT">  <span class="top-label">BR</span>  <span class="main-label has-top">%</span></button>
+      <button class="key" data-key="SQRTX"><span class="top-label">P/Y</span> <span class="main-label has-top">√x</span></button>
+      <button class="key" data-key="X2">   <span class="top-label">C/Y</span> <span class="main-label has-top">x²</span></button>
+      <button class="key" data-key="RECIP"><span class="top-label">BGN</span> <span class="main-label has-top">1/x</span></button>
+      <button class="key" data-key="YX">   <span class="top-label">END</span> <span class="main-label has-top">yˣ</span></button>
+
+      <!-- ROW 4 -->
+      <button class="key" data-key="LN"><span class="top-label">eˣ</span><span class="main-label has-top">LN</span></button>
+      <button class="key" data-key="7"><span class="main-label">7</span></button>
+      <button class="key" data-key="8"><span class="main-label">8</span></button>
+      <button class="key" data-key="9"><span class="main-label">9</span></button>
+      <button class="key op" data-key="DIV"><span class="main-label">÷</span></button>
+
+      <!-- ROW 5 -->
+      <button class="key" data-key="RCL"><span class="top-label">STO</span><span class="main-label has-top">RCL</span></button>
+      <button class="key" data-key="4"><span class="main-label">4</span></button>
+      <button class="key" data-key="5"><span class="main-label">5</span></button>
+      <button class="key" data-key="6"><span class="main-label">6</span></button>
+      <button class="key op" data-key="MUL"><span class="main-label">×</span></button>
+
+      <!-- ROW 6 -->
+      <button class="key" data-key="SIGMA"><span class="top-label">Σ−</span><span class="main-label has-top">Σ+</span></button>
+      <button class="key" data-key="1"><span class="main-label">1</span></button>
+      <button class="key" data-key="2"><span class="main-label">2</span></button>
+      <button class="key" data-key="3"><span class="main-label">3</span></button>
+      <button class="key op" data-key="SUB"><span class="main-label">−</span></button>
+
+      <!-- ROW 7 -->
+      <button class="key red-key" data-key="CEQ"><span class="top-label" style="color:#ff5555">CLR</span><span class="main-label has-top">CE|C</span></button>
+      <button class="key" data-key="0"><span class="main-label">0</span></button>
+      <button class="key" data-key="DOT"><span class="main-label">·</span></button>
+      <button class="key" data-key="SGN"><span class="main-label">+/−</span></button>
+      <button class="key op" data-key="ADD"><span class="main-label">+</span></button>
+
+      <!-- ROW 8 -->
+      <button class="key" data-key="ENTER"><span class="top-label">CF↓</span><span class="main-label has-top">↵</span></button>
+      <button class="key" data-key="BS"><span class="main-label">⌫</span></button>
+      <button class="key gold wide" data-key="EQ"><span class="main-label">=</span></button>
+
+    </div><!-- /keypad -->
+
+    <!-- Quick Guide -->
+    <div class="guide">
+      <p>
+        <span>TVM:</span> Type value → press register to store &nbsp;·&nbsp; 2ND → register to compute &nbsp;&nbsp;
+        <span>CF:</span> Press CF → enter CF0 → ↵ → flows+freq → NPV/IRR &nbsp;&nbsp;
+        <span>BGN:</span> 2ND + 1/x &nbsp;&nbsp;
+        <span>STO:</span> 2ND + RCL &nbsp;&nbsp;
+        <span>STAT:</span> Σ+ adds · 2ND+Σ+ removes
+      </p>
+    </div>
+
+  </div><!-- /calculator -->
+
+  <!-- Cash Flow Panel -->
+  <div class="cf-panel" id="cf-panel">
+    <div class="cf-title">Cash Flow Register</div>
+    <div class="cf-list" id="cf-list"></div>
+  </div>
+
+  <!-- Statistics Panel -->
+  <div class="stat-panel" id="stat-panel">
+    <div class="stat-title">Statistics — <span id="stat-n">n = 0</span></div>
+    <div class="stat-grid">
+      <div class="stat-row"><span class="sl">x̄</span>  <span class="sv" id="sv-xmean">—</span></div>
+      <div class="stat-row"><span class="sl">Sx</span>  <span class="sv" id="sv-sx">—</span></div>
+      <div class="stat-row"><span class="sl">ΣX</span>  <span class="sv" id="sv-sumx">—</span></div>
+      <div class="stat-row"><span class="sl">ΣX²</span> <span class="sv" id="sv-sumx2">—</span></div>
+      <div class="stat-row"><span class="sl">n</span>   <span class="sv" id="sv-n">—</span></div>
+      <div class="stat-row"><span class="sl">Min</span> <span class="sv" id="sv-min">—</span></div>
+    </div>
+  </div>
+
+</div><!-- /page-wrapper -->
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     JAVASCRIPT — Financial Engine + Calculator Logic
+     ═══════════════════════════════════════════════════════════════════════════ -->
+<script>
+
+/* ── FINANCIAL MATH ENGINE ─────────────────────────────────────────────────── */
+
+// Present Value Interest Factor of Annuity
+function pvifa(r, n) {
+  return Math.abs(r) < 1e-12 ? n : (1 - Math.pow(1+r, -n)) / r;
+}
+// Future Value Interest Factor of Annuity
+function fvifa(r, n) {
+  return Math.abs(r) < 1e-12 ? n : (Math.pow(1+r, n) - 1) / r;
+}
+
+/**
+ * TVM Solver — give 4 of 5 values, solves for the 5th.
+ * Convention: cash inflows positive, outflows negative.
+ * TVM equation: PV + PMT*(1+r*b)*PVIFA(r,N) + FV*(1+r)^-N = 0
+ */
+function solveTVM(known, solve, bgn) {
+  const { N, IY, PV, PMT, FV } = known;
+  const r = IY / 100;   // convert annual % to decimal per period
+  const b = bgn ? 1 : 0;
+
+  if (solve === 'PV') {
+    if (Math.abs(r) < 1e-12) return -(FV + PMT * N);
+    return -(PMT * (1 + r*b) * pvifa(r,N) + FV * Math.pow(1+r, -N));
+  }
+  if (solve === 'FV') {
+    if (Math.abs(r) < 1e-12) return -(PV + PMT * N);
+    return -(PV * Math.pow(1+r, N) + PMT * (1 + r*b) * fvifa(r,N));
+  }
+  if (solve === 'PMT') {
+    if (Math.abs(r) < 1e-12) return -(PV + FV) / N;
+    return -(PV + FV * Math.pow(1+r, -N)) / ((1 + r*b) * pvifa(r,N));
+  }
+
+  // N or IY: use Newton-Raphson numerical iteration
+  const eq = x => {
+    const _r = (solve === 'IY') ? x/100 : r;
+    const _n = (solve === 'N')  ? x     : N;
+    if (Math.abs(_r) < 1e-12) return PV + PMT*_n + FV;
+    return PV + PMT*(1+_r*b)*pvifa(_r,_n) + FV*Math.pow(1+_r,-_n);
+  };
+
+  let x = (solve === 'N') ? 10 : 5;
+  for (let i = 0; i < 400; i++) {
+    const h   = Math.abs(x)*1e-7 + 1e-10;
+    const dfx = (eq(x+h) - eq(x-h)) / (2*h);
+    if (Math.abs(dfx) < 1e-15) break;
+    const xn = x - eq(x)/dfx;
+    if (Math.abs(xn - x) < 1e-10) return xn;
+    x = xn;
+  }
+  return x;
+}
+
+/**
+ * NPV of cash flows. cfs[0] = CF at t=0.
+ * freqs[i] = number of consecutive periods CF[i] repeats.
+ */
+function calcNPV(rPct, cfs, freqs) {
+  let t = 0, npv = 0;
+  const r = rPct / 100;
+  for (let i = 0; i < cfs.length; i++) {
+    const f = (freqs && freqs[i]) ? freqs[i] : 1;
+    for (let j = 0; j < f; j++) {
+      npv += cfs[i] / Math.pow(1+r, t++);
+    }
+  }
+  return npv;
+}
+
+/**
+ * IRR via Newton-Raphson on the NPV function.
+ */
+function calcIRR(cfs, freqs) {
+  // Expand repeated cash flows into flat array
+  const flat = [];
+  for (let i = 0; i < cfs.length; i++) {
+    const f = (freqs && freqs[i]) ? freqs[i] : 1;
+    for (let j = 0; j < f; j++) flat.push(cfs[i]);
+  }
+  if (flat.length < 2) throw new Error('Need at least 2 cash flows');
+
+  const npv  = r => flat.reduce((s,cf,t) => s + cf/Math.pow(1+r,t), 0);
+  const dnpv = r => flat.reduce((s,cf,t) => t>0 ? s - t*cf/Math.pow(1+r,t+1) : s, 0);
+
+  let r = 0.1;
+  for (let i = 0; i < 600; i++) {
+    const fr = npv(r), dfr = dnpv(r);
+    if (Math.abs(dfr) < 1e-15) break;
+    const nr = r - fr/dfr;
+    if (Math.abs(nr - r) < 1e-12) return nr * 100;
+    r = Math.max(-0.9999, nr);
+  }
+  return r * 100;
+}
+
+/**
+ * Descriptive statistics for a 1D array.
+ */
+function calcStats(data) {
+  const n = data.length;
+  if (n < 1) return null;
+  const sum  = data.reduce((a,x) => a+x, 0);
+  const sum2 = data.reduce((a,x) => a+x*x, 0);
+  const xm   = sum / n;
+  const sx   = n > 1 ? Math.sqrt(data.reduce((a,x) => a+(x-xm)**2, 0)/(n-1)) : 0;
+  return { n, xMean:xm, sx, sumX:sum, sumX2:sum2, min:Math.min(...data) };
+}
+
+/* ── DISPLAY FORMATTER ─────────────────────────────────────────────────────── */
+
+function fmt(n) {
+  if (typeof n !== 'number' || isNaN(n)) return 'Error';
+  if (!isFinite(n)) return n > 0 ? '9.99999E99' : '-9.99999E99';
+  if (Math.abs(n) >= 1e10 || (Math.abs(n) < 1e-4 && n !== 0)) {
+    return n.toExponential(5).toUpperCase();
+  }
+  return parseFloat(n.toPrecision(10)).toString();
+}
+
+/* ── CALCULATOR STATE ──────────────────────────────────────────────────────── */
+
+const S = {
+  // Display
+  disp: '0', label: '',
+  // Entry
+  entry: '', entering: false, afterEval: false,
+  // Arithmetic
+  pendingOp: null, pendingVal: null,
+  // Modes
+  shift: false, bgn: false,
+  // Registers
+  mem: 0,
+  tvm: { N:0, IY:0, PV:0, PMT:0, FV:0 },
+  // Cash flow worksheet
+  cfOpen: false, cfs: [0], freqs: [1], cfStep: 0, cfSub: 'CF',
+  // Statistics
+  statData: []
+};
+
+/* ── RENDER ────────────────────────────────────────────────────────────────── */
+
+function showVal(val, lbl) {
+  S.disp  = (typeof val === 'string') ? val : fmt(val);
+  if (lbl !== undefined) S.label = lbl;
+  render();
+}
+
+function render() {
+  // LCD
+  const vEl = document.getElementById('lcd-value');
+  vEl.textContent = S.disp;
+  document.getElementById('lcd-label').textContent = S.label;
+  const len = S.disp.length;
+  vEl.className = 'lcd-value' + (len > 14 ? ' xsm' : len > 10 ? ' sm' : '');
+
+  // Indicators
+  ind('ind-bgn',   S.bgn);
+  ind('ind-shift', S.shift);
+  ind('ind-cf',    S.cfOpen);
+
+  // 2ND key glow
+  document.getElementById('key-2nd').classList.toggle('gold-active', S.shift);
+
+  // TVM keys — show CPT label and orange highlight when 2ND active
+  ['N','IY','PV','PMT','FV'].forEach(k => {
+    const t = document.getElementById('top-'+k);
+    if (t) t.textContent = S.shift ? 'CPT' : '';
+    const b = document.querySelector(`[data-key="${k}"]`);
+    if (b) {
+      b.classList.toggle('has-top',      S.shift);
+      b.classList.toggle('shift-active', S.shift);
+    }
+    // TVM strip value
+    const s = document.getElementById('strip-'+k);
+    if (s) {
+      const v = S.tvm[k];
+      s.textContent = v !== 0 ? fmt(v) : '—';
+      s.classList.toggle('set', v !== 0);
+    }
+  });
+
+  renderCFPanel();
+  renderStatPanel();
+}
+
+function ind(id, active) {
+  document.getElementById(id).classList.toggle('active', !!active);
+}
+
+function curVal() {
+  const n = parseFloat(S.disp);
+  return isNaN(n) ? 0 : n;
+}
+
+function clrEntry() { S.entry = ''; S.entering = false; }
+
+/* ── DIGIT INPUT ───────────────────────────────────────────────────────────── */
+
+function doDigit(d) {
+  if (S.afterEval) {
+    S.entry    = (d === '.') ? '0.' : d;
+    S.afterEval = false;
+  } else if (!S.entering) {
+    S.entry = (d === '.') ? '0.' : d;
+  } else {
+    if (d === '.' && S.entry.includes('.')) return;
+    S.entry = (S.entry === '0' && d !== '.') ? d : S.entry + d;
+  }
+  S.entering = true;
+  showVal(S.entry, '');
+}
+
+function doBackspace() {
+  if (!S.entering) return;
+  S.entry = S.entry.length <= 1 ? '0' : S.entry.slice(0,-1);
+  showVal(S.entry, '');
+}
+
+function doSign() {
+  const neg = -curVal();
+  S.entry = String(neg);
+  showVal(neg, S.label);
+}
+
+/* ── ARITHMETIC ────────────────────────────────────────────────────────────── */
+
+function evalBin(op, a, b) {
+  if (op==='+')  return a + b;
+  if (op==='-')  return a - b;
+  if (op==='*')  return a * b;
+  if (op==='/')  return b === 0 ? NaN : a / b;
+  if (op==='yx') return Math.pow(a, b);
+  return b;
+}
+
+function doOp(op) {
+  const v = curVal();
+  if (S.pendingOp && S.entering) {
+    const res = evalBin(S.pendingOp, S.pendingVal, v);
+    if (isNaN(res)) { showVal('Error',''); S.pendingOp = null; return; }
+    S.pendingVal = res;
+    showVal(res, '');
+  } else {
+    S.pendingVal = v;
+  }
+  S.pendingOp = op;
+  clrEntry();
+  S.afterEval = false;
+}
+
+function doEquals() {
+  if (!S.pendingOp) return;
+  const res = evalBin(S.pendingOp, S.pendingVal, curVal());
+  if (isNaN(res)) { showVal('Error',''); return; }
+  S.pendingVal = res;
+  showVal(res, '');
+  clrEntry();
+  S.afterEval = true;
+}
+
+/* ── MATH FUNCTIONS ────────────────────────────────────────────────────────── */
+
+function mathFn(fn) {
+  const n = curVal();
+  let r;
+  switch(fn) {
+    case '1/x': r = (n===0) ? NaN : 1/n;          break;
+    case 'x2':  r = n*n;                           break;
+    case 'sqx': r = (n<0) ? NaN : Math.sqrt(n);   break;
+    case 'ln':  r = (n<=0) ? NaN : Math.log(n);   break;
+    case 'ex':  r = Math.exp(n);                   break;
+    case 'pct': r = n/100;                         break;
+    default:    r = n;
+  }
+  if (isNaN(r)) { showVal('Error',''); return; }
+  showVal(r, fn);
+  S.entry     = String(r);
+  S.entering  = false;
+  S.afterEval = true;
+}
+
+/* ── TVM WORKSHEET ─────────────────────────────────────────────────────────── */
+
+function tvmStore(reg) {
+  const v = curVal();
+  S.tvm[reg] = v;
+  showVal(v, reg + ' =');
+  clrEntry();
+  S.afterEval = true;
+  S.shift     = false;
+  render();
+}
+
+function tvmCompute(reg) {
+  try {
+    const res = solveTVM(S.tvm, reg, S.bgn);
+    if (isNaN(res) || !isFinite(res)) { showVal('Error', 'CPT '+reg); return; }
+    const rounded = Math.round(res * 1e8) / 1e8;
+    S.tvm[reg] = rounded;
+    showVal(rounded, 'CPT '+reg);
+    clrEntry();
+    S.afterEval = true;
+  } catch(e) { showVal('Error', 'CPT '+reg); }
+  S.shift = false;
+  render();
+}
+
+/* ── CASH FLOW WORKSHEET ───────────────────────────────────────────────────── */
+
+function cfEnterStep() {
+  const v = curVal();
+
+  if (S.cfStep === 0) {
+    // CF0
+    S.cfs     = [v];
+    S.freqs   = [1];
+    S.cfStep  = 1;
+    S.cfSub   = 'CF';
+    showVal(0, 'C01 =');
+    clrEntry();
+
+  } else if (S.cfSub === 'CF') {
+    // Store cash flow value
+    if (S.cfs.length   <= S.cfStep) S.cfs.push(v);   else S.cfs[S.cfStep]   = v;
+    if (S.freqs.length <= S.cfStep) S.freqs.push(1);
+    S.cfSub = 'Freq';
+    showVal(S.freqs[S.cfStep], 'F0' + S.cfStep + ' =');
+    clrEntry();
+
+  } else {
+    // Store frequency, advance to next CF
+    const freq = Math.max(1, Math.round(v));
+    S.freqs[S.cfStep] = freq;
+    S.cfStep++;
+    S.cfSub = 'CF';
+    if (S.cfs.length <= S.cfStep) S.cfs.push(0);
+    showVal(0, 'C0' + S.cfStep + ' =');
+    clrEntry();
+  }
+
+  renderCFPanel();
+}
+
+function doNPV() {
+  try {
+    showVal(calcNPV(curVal(), S.cfs, S.freqs), 'NPV =');
+    clrEntry(); S.afterEval = true;
+  } catch { showVal('Error','NPV'); }
+}
+
+function doIRR() {
+  try {
+    showVal(calcIRR(S.cfs, S.freqs), 'IRR% =');
+    clrEntry(); S.afterEval = true;
+  } catch { showVal('Error','IRR'); }
+}
+
+function renderCFPanel() {
+  const panel = document.getElementById('cf-panel');
+  const list  = document.getElementById('cf-list');
+  panel.classList.toggle('visible', S.cfOpen);
+  if (!S.cfOpen) return;
+  list.innerHTML = '';
+  S.cfs.forEach((v, i) => {
+    const d   = document.createElement('div');
+    d.className = 'cf-item';
+    const lbl = (i === 0) ? 'CF0' : `CF${i} (×${S.freqs[i]||1})`;
+    d.innerHTML = `<span class="ci">${lbl}</span><span class="cv">${fmt(v)}</span>`;
+    list.appendChild(d);
+  });
+}
+
+/* ── STATISTICS ────────────────────────────────────────────────────────────── */
+
+function doSigmaPlus() {
+  S.statData.push(curVal());
+  showVal(S.statData.length, 'n = ' + S.statData.length);
+  clrEntry(); S.afterEval = true;
+  renderStatPanel();
+}
+
+function doSigmaMinus() {
+  if (!S.statData.length) return;
+  S.statData.pop();
+  showVal(S.statData.length, 'n = ' + S.statData.length);
+  renderStatPanel();
+}
+
+function renderStatPanel() {
+  const panel = document.getElementById('stat-panel');
+  if (!S.statData.length) { panel.classList.remove('visible'); return; }
+  panel.classList.add('visible');
+  const s = calcStats(S.statData);
+  if (!s) return;
+  document.getElementById('stat-n').textContent    = 'n = ' + s.n;
+  document.getElementById('sv-xmean').textContent  = fmt(s.xMean);
+  document.getElementById('sv-sx').textContent     = fmt(s.sx);
+  document.getElementById('sv-sumx').textContent   = fmt(s.sumX);
+  document.getElementById('sv-sumx2').textContent  = fmt(s.sumX2);
+  document.getElementById('sv-n').textContent      = s.n;
+  document.getElementById('sv-min').textContent    = fmt(s.min);
+}
+
+/* ── RESET ─────────────────────────────────────────────────────────────────── */
+
+function resetAll() {
+  S.entry = ''; S.entering = false;
+  S.pendingOp = null; S.pendingVal = null;
+  S.afterEval = false; S.shift = false;
+  showVal('0', '');
+}
+
+function clrEntryOnly() {
+  S.entry = ''; S.entering = false;
+  showVal('0', S.label);
+}
+
+/* ── KEY HANDLER ───────────────────────────────────────────────────────────── */
+
+function handleKey(key) {
+  // Digit or decimal
+  if ('0123456789'.includes(key)) { doDigit(key); return; }
+  if (key === '.') { doDigit('.'); return; }
+
+  switch(key) {
+
+    /* 2ND mode toggle */
+    case '2ND':
+      S.shift = !S.shift;
+      render();
+      break;
+
+    /* QUIT / CPT */
+    case 'QUIT':
+      if (S.shift) { S.shift = false; render(); }
+      else { S.cfOpen = false; resetAll(); }
+      break;
+
+    /* TVM registers — store or compute depending on 2ND */
+    case 'N':   S.shift ? tvmCompute('N')   : tvmStore('N');   break;
+    case 'IY':  S.shift ? tvmCompute('IY')  : tvmStore('IY');  break;
+    case 'PV':  S.shift ? tvmCompute('PV')  : tvmStore('PV');  break;
+    case 'PMT': S.shift ? tvmCompute('PMT') : tvmStore('PMT'); break;
+    case 'FV':  S.shift ? tvmCompute('FV')  : tvmStore('FV');  break;
+
+    /* Cash flow worksheet */
+    case 'CF':
+      S.cfOpen  = true;
+      S.cfs     = [0]; S.freqs = [1];
+      S.cfStep  = 0;   S.cfSub = 'CF';
+      showVal(0, 'CF0 ='); clrEntry(); render();
+      break;
+    case 'NPV':   doNPV(); break;
+    case 'IRR':   doIRR(); break;
+    case 'ENTER': if (S.cfOpen) cfEnterStep(); break;
+
+    /* Math functions */
+    case 'PCT':   mathFn('pct'); break;
+    case 'SQRTX': mathFn('sqx'); break;
+    case 'X2':    mathFn('x2');  break;
+    case 'RECIP':
+      if (S.shift) {
+        S.bgn   = !S.bgn;
+        S.shift = false;
+        showVal(S.disp, S.bgn ? 'BGN mode' : 'END mode');
+        render();
+      } else mathFn('1/x');
+      break;
+    case 'YX':
+      S.pendingOp  = 'yx';
+      S.pendingVal = curVal();
+      clrEntry();
+      showVal(curVal(), 'yˣ →');
+      break;
+    case 'LN':
+      mathFn(S.shift ? 'ex' : 'ln');
+      if (S.shift) { S.shift = false; render(); }
+      break;
+
+    /* Arithmetic */
+    case 'ADD': doOp('+'); break;
+    case 'SUB': doOp('-'); break;
+    case 'MUL': doOp('*'); break;
+    case 'DIV': doOp('/'); break;
+    case 'EQ':  doEquals(); break;
+
+    /* Sign / backspace */
+    case 'SGN': doSign();      break;
+    case 'BS':  doBackspace(); break;
+
+    /* Clear */
+    case 'CEQ':
+      if (S.shift) { resetAll(); S.shift = false; render(); }
+      else clrEntryOnly();
+      break;
+
+    /* Memory STO / RCL */
+    case 'RCL':
+      if (S.shift) {
+        S.mem   = curVal();
+        showVal(S.mem, 'STO');
+        S.shift = false; render();
+      } else {
+        showVal(S.mem, 'RCL');
+        S.entry    = String(S.mem);
+        S.entering = true; S.afterEval = false;
+      }
+      break;
+
+    /* Statistics Σ+ / Σ− */
+    case 'SIGMA':
+      if (S.shift) { doSigmaMinus(); S.shift = false; render(); }
+      else doSigmaPlus();
+      break;
+  }
+}
+
+/* ── EVENT LISTENERS ───────────────────────────────────────────────────────── */
+
+// On-screen buttons (touch + mouse)
+document.getElementById('keypad').addEventListener('pointerdown', e => {
+  const btn = e.target.closest('[data-key]');
+  if (!btn) return;
+  btn.classList.add('pressed');
+  handleKey(btn.dataset.key);
+});
+
+document.addEventListener('pointerup', () => {
+  document.querySelectorAll('.key.pressed').forEach(b => b.classList.remove('pressed'));
+});
+
+// Physical keyboard shortcuts
+document.addEventListener('keydown', e => {
+  const km = {
+    '0':'0','1':'1','2':'2','3':'3','4':'4',
+    '5':'5','6':'6','7':'7','8':'8','9':'9',
+    '.':'.',
+    '+':'ADD', '-':'SUB', '*':'MUL', '/':'DIV',
+    'Enter':'EQ', '=':'EQ',
+    'Backspace':'BS', 'Delete':'CEQ', 'Escape':'CEQ'
+  };
+  const k = km[e.key];
+  if (!k) return;
+  e.preventDefault();
+  handleKey(k);
+  // Visual press feedback for keyboard
+  const btn = document.querySelector(`[data-key="${k}"]`);
+  if (btn) {
+    btn.classList.add('pressed');
+    setTimeout(() => btn.classList.remove('pressed'), 120);
+  }
+});
+
+// Boot
+render();
+
+</script>
+</body>
+</html>
